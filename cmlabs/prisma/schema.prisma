@@ -1,0 +1,250 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Department {
+  id    Int    @id @default(autoincrement())
+  name  String
+  users User[]
+}
+
+model Status {
+  id    Int    @id @default(autoincrement())
+  name  String
+  users User[]
+}
+
+model Skill {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  users User[] @relation("UserSkills")
+}
+
+model User {
+  id                     Int           @id @default(autoincrement())
+  email                  String        @unique
+  password               String?
+  googleId               String?
+  phone                  String?
+  isActive               Boolean       @default(true)
+  role                   Role          @default(SALES)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+  bio                    String?
+  location               String?
+  notifDealUpdate        Boolean       @default(true)
+  notifMarketing         Boolean       @default(false)
+  notifReminder          Boolean       @default(true)
+  reportsToId            Int?
+  fullname               String
+  joinedDate             DateTime?     @default(now())
+  profilePicture         String?
+  resetPasswordExpires   DateTime?
+  resetPasswordToken     String?
+  departmentId           Int?
+  statusId               Int?
+  activationToken        String?
+  activationTokenExpires DateTime?
+  coverPicture           String?
+  activityLogs           ActivityLog[]
+  picLeads               Lead[]        @relation("SalesLeads")
+  department             Department?   @relation(fields: [departmentId], references: [id])
+  reportsTo              User?         @relation("Manager", fields: [reportsToId], references: [id])
+  subordinates           User[]        @relation("Manager")
+  status                 Status?       @relation(fields: [statusId], references: [id])
+  organizedMeetings      Meeting[]     @relation("MeetingAttendees")
+  skills                 Skill[]       @relation("UserSkills")
+  followingLeads LeadFollower[] @relation("UserFollowing")
+
+  @@map("users")
+}
+
+model Lead {
+  id                Int           @id @default(autoincrement())
+  title             String?
+  companyName       String?
+  currency          String        @default("IDR")
+  label             String?
+  description       String?
+  picId             Int?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  contactPerson     String?
+  dealValue         Decimal?      @db.Decimal(15, 2)
+  dueDate           DateTime?
+  personEmail       String?
+  personName        String?
+  personPhone       String?
+  sourceChannel     String?
+  sourceChannelId   String?
+  sourceOrigin      String?
+  isArchived        Boolean       @default(false)
+  pipelineStatus    LeadStatus    @default(NEW) 
+  status            LeadStatus    @default(NEW)
+  clientType        String?
+  companyCity       String?
+  companyCountry    String?
+  companyEmail      String?
+  companyPostalCode String?
+  companyState      String?
+  companyStreet     String?
+  personLabel       String?
+  priority          String?
+  invoices          Invoice[]
+  calls             Call[]
+  histories         LeadHistory[]
+  meetings          Meeting[]
+  notes             Note[]
+  pic               User?         @relation("SalesLeads", fields: [picId], references: [id])
+  followers   LeadFollower[] @relation("LeadFollowers")
+
+
+  @@map("leads")
+}
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  title     String?
+  content   String
+  leadId    Int
+  createdAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("lead_notes")
+}
+
+model Meeting {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  date        DateTime
+  startTime   String
+  endTime     String
+  location    String?
+  linkMeeting String?
+  outcome     String?
+  leadId      Int
+  createdAt   DateTime @default(now())
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  attendees   User[]   @relation("MeetingAttendees")
+
+  @@map("lead_meetings")
+}
+
+model Call {
+  id        Int           @id @default(autoincrement())
+  title     String
+  direction CallDirection @default(OUTGOING)
+  date      DateTime
+  time      String
+  duration  Int?
+  status    String?
+  result    String?
+  notes     String?
+  leadId    Int
+  lead      Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("lead_calls")
+}
+
+model Invoice {
+  id            Int           @id @default(autoincrement())
+  invoiceNumber String        @unique
+  status        InvoiceStatus @default(DRAFT)
+  date          DateTime      @default(now())
+  dueDate       DateTime
+  subtotal      Decimal       @db.Decimal(15, 2)
+  taxRate       Decimal       @default(10.0)
+  taxAmount     Decimal       @db.Decimal(15, 2)
+  totalAmount   Decimal       @db.Decimal(15, 2)
+  notes         String?
+  leadId        Int
+  createdAt     DateTime      @default(now())
+  items         InvoiceItem[]
+  lead          Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id        Int     @id @default(autoincrement())
+  name      String
+  qty       Int
+  price     Decimal @db.Decimal(15, 2)
+  total     Decimal @db.Decimal(15, 2)
+  invoiceId Int
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_items")
+}
+
+model LeadHistory {
+  id              Int        @id @default(autoincrement())
+  leadId          Int
+  lead            Lead       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  previousStatus  LeadStatus?
+  newStatus       LeadStatus
+  notes           String?
+  changedBy       String
+  createdAt       DateTime   @default(now())
+
+  @@map("lead_histories")
+}
+
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  action      String
+  description String?
+  timestamp   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@map("activity_logs")
+}
+model LeadFollower {
+  id        Int      @id @default(autoincrement())
+  leadId    Int
+  lead      Lead     @relation("LeadFollowers", fields: [leadId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation("UserFollowing", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([leadId, userId])
+  @@map("lead_followers")
+}
+
+enum Role {
+  ADMIN
+  SALES
+  SUPERADMIN
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+  DEMO_SCHEDULED
+  CONTRACT_SENT
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum CallDirection {
+  INCOMING
+  OUTGOING
+}
