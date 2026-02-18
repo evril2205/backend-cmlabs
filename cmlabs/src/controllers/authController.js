@@ -29,6 +29,7 @@ const register = async (req, res) => {
         email,
         password: hashedPassword,
         role: role || "SALES",
+        isActive: true,
       },
     });
 

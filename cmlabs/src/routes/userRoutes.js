@@ -14,6 +14,7 @@ const {
   updateProfilePicture,
   updatePassword,
   getActivationUser,
+  getAssignableUsers,
 } = require("../controllers/userController");
 
 const { verifyToken } = require("../middlewares/authMiddleware");
@@ -21,75 +22,35 @@ const { allowRoles } = require("../middlewares/roleMiddleware");
 const upload = require("../middlewares/uploadMiddleware");
 
 /* ===============================
-   PROFILE (Self-Service)
+   PROFILE & UTILS (Statik)
 =============================== */
 router.get("/me", verifyToken, getMyProfile);
-
-router.put("/update", verifyToken, updateProfile);
-router.put("/updatePassword", verifyToken, updatePassword);
-
-router.post(
-  "/upload-photo",
-  verifyToken,
-  upload.fields([
-    { name: "profilePicture", maxCount: 1 },
-    { name: "coverPicture", maxCount: 1 },
-  ]),
-  updateProfilePicture
-);
+router.get("/assignable", verifyToken, getAssignableUsers); // ⬅️ Pindahkan ke atas agar tidak bentrok dengan :id
+router.get("/admins", verifyToken, allowRoles("SUPERADMIN"), getAdmins);
 
 /* ===============================
-   ADMIN / SUPERADMIN
+   ACTIONS (Statik)
 =============================== */
-router.get(
-  "/all",
-  verifyToken,
-  allowRoles("ADMIN", "SUPERADMIN"),
-  getAllUsers
-);
-
-router.get(
-  "/admins",
-  verifyToken,
-  allowRoles("SUPERADMIN"), // ⬅️ biasanya cuma superadmin
-  getAdmins
-);
-
-router.post(
-  "/",
-  verifyToken,
-  allowRoles("ADMIN", "SUPERADMIN"),
-  createUser
-);
-
-router.put(
-  "/:id",
-  verifyToken,
-  allowRoles("ADMIN", "SUPERADMIN"),
-  updateUser
-);
-
-router.delete(
-  "/:id",
-  verifyToken,
-  allowRoles("SUPERADMIN"), // ⬅️ delete user biasanya superadmin
-  deleteUser
-);
+router.put("/update", verifyToken, updateProfile);
+router.put("/updatePassword", verifyToken, updatePassword);
+router.post("/upload-photo", verifyToken, upload.fields([{ name: "profilePicture", maxCount: 1 }]), updateProfilePicture);
 
 /* ===============================
    ACTIVATION
 =============================== */
-router.post("/activate/:token", activateUser);
 router.get("/activate/:token", getActivationUser);
+router.post("/activate/:token", activateUser);
 
 /* ===============================
-   DYNAMIC (PALING BAWAH)
+   ADMIN / SUPERADMIN OPERATIONS
 =============================== */
-router.get(
-  "/:id",
-  verifyToken,
-  allowRoles("ADMIN", "SUPERADMIN"),
-  getUserById
-);
+router.get("/all", verifyToken, allowRoles("ADMIN", "SUPERADMIN"), getAllUsers);
+
+router.post("/", verifyToken, allowRoles("ADMIN", "SUPERADMIN"), createUser);
+
+// Route dengan ID (Dinamis) diletakkan paling bawah
+router.get("/:id", verifyToken, allowRoles("ADMIN", "SUPERADMIN"), getUserById);
+router.put("/:id", verifyToken, allowRoles("ADMIN", "SUPERADMIN"), updateUser);
+router.delete("/:id", verifyToken, allowRoles("SUPERADMIN"), deleteUser);
 
 module.exports = router;

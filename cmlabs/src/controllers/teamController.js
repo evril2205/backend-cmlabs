@@ -5,24 +5,25 @@ const bcrypt = require("bcryptjs");
 const getAllTeamMembers = async (req, res) => {
   try {
     const team = await prisma.user.findMany({
+      where: {
+        isActive: true, // ⬅️ penting
+      },
       select: {
         id: true,
         fullname: true,
-        email: true,
         role: true,
-        departement: true,
-        isActive: true,
-        joinedDate: true,
-        location: true,
-        skills: true,
+        profilePicture: true,
       },
       orderBy: { joinedDate: "desc" },
     });
-    res.status(200).json(team);
+
+    res.status(200).json({ success: true, data: team });
   } catch (error) {
+    console.error(error);
     res.status(500).json({ message: "Gagal mengambil data tim" });
   }
 };
+
 
 // 2. Tambah Anggota Tim Baru (Modal Add Team Page 38)
 const addTeamMember = async (req, res) => {
@@ -32,7 +33,7 @@ const addTeamMember = async (req, res) => {
       email,
       password,
       role,
-      departement,
+      department,
       joinedDate,
       location,
       skills,
@@ -50,7 +51,7 @@ const addTeamMember = async (req, res) => {
         email,
         password: hashedPassword,
         role: role || "SALES",
-        departement,
+        department,
         location,
         skills,
         joinedDate: joinedDate ? new Date(joinedDate) : new Date(),

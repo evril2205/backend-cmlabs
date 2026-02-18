@@ -48,6 +48,11 @@ app.use("/api/profile", userRoutes);
 
 app.use("/api/options", optionsRoutes);
 app.use("/uploads", express.static(path.join(__dirname, "../public/uploads")));
+app.use((req, res, next) => {
+  console.log("HIT:", req.method, req.originalUrl);
+  next();
+});
+
 
 app.use((req, res) => {
   res.status(404).json({ message: "Endpoint tidak ditemukan" });

@@ -21,7 +21,7 @@ exports.getStatuse = async (req, res) => {
 
     let userWhere = {};
 
-    if (role === "project_manager") {
+    if (role === "superadmin") {
       // ✅ PROJECT MANAGER: lihat semua user kecuali dirinya
       userWhere = {
         NOT: { id: userId },
@@ -76,7 +76,7 @@ exports.getRoles = async (req, res) => {
   const roles = [
     "ADMIN",
     "SALES",
-    "PROJECT_MANAGER",
+    "SUPERADMIN",
   ];
 
   res.json(roles);

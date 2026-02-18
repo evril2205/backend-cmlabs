@@ -23,13 +23,21 @@ const { accountActivationTemplate } = require("../utils/accountActivationTemplat
     const {
       fullname,
       email,
-      role,
+     role,
       location,
       phone,
       bio,
       departmentId,
       skillsIds,
     } = req.body;
+
+    // 🔐 ROLE CONTROL
+let finalRole = "SALES";
+
+if (req.user.role === "SUPERADMIN") {
+  finalRole = role || "ADMIN";
+}
+
 
     /* ================= EMAIL DUPLICATE ================= */
     const existing = await prisma.user.findUnique({ where: { email } });
@@ -64,30 +72,30 @@ if (!onboardingStatus) {
     const expiredAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     /* ================= CREATE USER ================= */
-    const user = await prisma.user.create({
-      data: {
-        fullname,
-        email,
-        role,
-        location,
-        phone,
-        bio,
+   const user = await prisma.user.create({
+  data: {
+    fullname,
+    email,
+    role: finalRole, // ✅ PAKAI INI
+    location,
+    phone,
+    bio,
 
-        departmentId: departmentId ?? null,
+    departmentId: departmentId ?? null,
 
-        // 🔥 RULE UTAMA
-        statusId: onboardingStatus.id,
-        reportsToId: creatorId,
+    statusId: onboardingStatus.id,
+    reportsToId: creatorId,
 
-        skills: skillsIds?.length
-          ? { connect: skillsIds.map((id) => ({ id })) }
-          : undefined,
+    skills: skillsIds?.length
+      ? { connect: skillsIds.map((id) => ({ id })) }
+      : undefined,
 
-        activationToken: hashedToken,
-        activationTokenExpires: expiredAt,
-        isActive: false,
-      },
-    });
+    activationToken: hashedToken,
+    activationTokenExpires: expiredAt,
+    isActive: false,
+  },
+});
+
 
     /* ================= SMTP ================= */
     const transporter = nodemailer.createTransport({
@@ -321,6 +329,7 @@ const getUserById = async (req, res) => {
         skills: true,
         reportsTo: true,
         subordinates: true,
+        
       },
     });
 
@@ -432,11 +441,12 @@ const getAllUsers = async (req, res) => {
     const users = await prisma.user.findMany({
       where: whereCondition,
       include: {
-        skills: true,
-        department: true,
-        status: true,
-        reportsTo: true,
-      },
+  skills: true,
+  department: true,
+  status: true,
+  reportsTo: true,
+},
+
     });
 
     res.status(200).json({ users });
@@ -530,6 +540,57 @@ const getAdmins = async (req, res) => {
     res.status(500).json({ message: "Failed to get admins" });
   }
 };
+// =====================
+// Get Assignable Users (For Create Lead)
+// =====================
+const getAssignableUsers = async (req, res) => {
+  try {
+    const currentUser = req.user;
+
+    let users = [];
+
+    if (currentUser.role === "SUPERADMIN") {
+      users = await prisma.user.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          fullname: true,
+          role: true,
+          profilePicture: true,
+        },
+      });
+    }
+
+    else if (currentUser.role === "ADMIN") {
+      users = await prisma.user.findMany({
+        where: {
+          reportsToId: currentUser.id,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          fullname: true,
+          role: true,
+          profilePicture: true,
+        },
+      });
+    }
+
+    else if (currentUser.role === "SALES") {
+      users = [{
+        id: currentUser.id,
+        fullname: currentUser.fullname,
+        role: currentUser.role,
+        profilePicture: currentUser.profilePicture,
+      }];
+    }
+
+    res.json({ success: true, data: users });
+  } catch (error) {
+    console.error("GET ASSIGNABLE USERS ERROR:", error);
+    res.status(500).json({ message: "Failed to load assignable users" });
+  }
+};
 
 
 // eslint-disable-next-line no-undef
@@ -545,5 +606,6 @@ module.exports = {
   getAdmins,
   activateUser,
   updatePassword,
-  getActivationUser
+  getActivationUser,
+  getAssignableUsers,
 };
